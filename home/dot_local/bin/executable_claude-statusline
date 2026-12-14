@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code statusLine。~/.claude/settings.json の statusLine.command から呼ばれる。
 # 表示例: ~/repos/app (main) Opus 5 1M high │ CTX 1% │ TTL 17:23 │ CC 5H 75% (18:23) 1W 36% │ CX 5H 48% 1W 30%
-# CC は Claude Code、CX は Codex の 5時間枠(5H)と週枠(1W)の使用率。CX は Codex のセッションログに残った最後の値を読む。
+# CC は Claude Code、CX は Codex の 5時間枠(5H)と週枠(1W)の使用率。CX は Codex のセッションログに残った最後の値を読む(囲いの中で動かした分は ~/.local/state/codex-rate-limits.json)。
 # 項目名(CTX/TTL/CC/CX)は白。状態で変わる値は 灰(通常)・黄・赤 の3色だけを使う。
 # CTX/CC/CX は 70%未満=灰 70-89%=黄 90%以上=赤、TTL は残り30分以下=黄 10分以下=赤。CC/CX は黄/赤の枠にだけリセット時刻を付ける。
 # 通常値を灰にして黄/赤だけを目立たせることで、項目が増えても警告箇所が一目でわかるようにする。
@@ -183,27 +183,33 @@ is_fallback() {
 # Codex を最後に動かした時点の値なので、枠が古いかどうかは fmt_limits が resets_at で判断する。
 fmt_codex() {
   local days=("${CODEX_HOME:-$HOME/.codex}"/sessions/*/*/*/)
-  [ -d "${days[-1]}" ] || return 0
-  # 日をまたいで続いているセッションもあるので、直近2日のファイルを新しく書かれた順に見る。
-  # 要素が1つのとき ${days[@]: -2} は空になるので、始まりの位置を 0 で止める。
-  local from=$(( ${#days[@]} > 2 ? ${#days[@]} - 2 : 0 ))
-  local d files=()
-  for d in "${days[@]:from}"; do
-    files+=("$d"rollout-*.jsonl)
-  done
-  local -a sorted
-  mapfile -t sorted < <(ls -t -- "${files[@]}" 2>/dev/null) || true
-  # 枠を使い切ると、primary/secondary が null の limit_id "premium"(クレジット)の行が後に書かれる。
-  # それを読むと CX が消えるので、limit_id "codex" の行だけを読み、無ければ1つ前のファイルを見る。
   local f line=""
-  for f in "${sorted[@]}"; do
-    line=$(grep -F '"rate_limits":{"limit_id":"codex"' "$f" 2>/dev/null | tail -n 1) || true
-    [ -n "$line" ] && break
-  done
-  [ -n "$line" ] || return 0
+  if [ -d "${days[-1]}" ]; then
+    # 日をまたいで続いているセッションもあるので、直近2日のファイルを新しく書かれた順に見る。
+    # 要素が1つのとき ${days[@]: -2} は空になるので、始まりの位置を 0 で止める。
+    local from=$(( ${#days[@]} > 2 ? ${#days[@]} - 2 : 0 ))
+    local d files=()
+    for d in "${days[@]:from}"; do
+      files+=("$d"rollout-*.jsonl)
+    done
+    local -a sorted
+    mapfile -t sorted < <(ls -t -- "${files[@]}" 2>/dev/null) || true
+    # 枠を使い切ると、primary/secondary が null の limit_id "premium"(クレジット)の行が後に書かれる。
+    # それを読むと CX が消えるので、limit_id "codex" の行だけを読み、無ければ1つ前のファイルを見る。
+    for f in "${sorted[@]}"; do
+      line=$(grep -F '"rate_limits":{"limit_id":"codex"' "$f" 2>/dev/null | tail -n 1) || true
+      [ -n "$line" ] && break
+    done
+  fi
+  # 囲い(sandbox)の中で動かした Codex は、ホストの sessions に記録を残さない。動かした道具が、最後に受け取った
+  # rate_limits の行(rollout と同じ形の1行)を下のファイルに置くので、sessions の行と比べて新しいほうを読む。
+  local extra="${XDG_STATE_HOME:-$HOME/.local/state}/codex-rate-limits.json" line2=""
+  [ -f "$extra" ] && line2=$(tail -n 1 -- "$extra" 2>/dev/null) || true
+  [ -n "$line$line2" ] || return 0
   local p_pct="" p_reset="" s_pct="" s_reset=""
+  # 壊れた行は fromjson? で読み飛ばす。timestamp は同じ形(UTC の ISO 8601)なので、文字列のまま比べられる。
   IFS=$'\x1f' read -r p_pct p_reset s_pct s_reset < <(
-    jq -r '.payload.rate_limits | [.primary.used_percent, .primary.resets_at, .secondary.used_percent, .secondary.resets_at] | map(. // "" | tostring) | join("\u001f")' <<<"$line" 2>/dev/null
+    jq -rRn '[inputs | fromjson? | select(.payload.rate_limits.limit_id == "codex")] | max_by(.timestamp) | .payload.rate_limits | [.primary.used_percent, .primary.resets_at, .secondary.used_percent, .secondary.resets_at] | map(. // "" | tostring) | join("\u001f")' <<<"$line"$'\n'"$line2" 2>/dev/null
   ) || true
   fmt_limits CX "$p_pct" "$p_reset" "$s_pct" "$s_reset"
 }

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Azure DevOps Server に、PAT で git を流す。使い方: git azdo fetch / git azdo pull
+# サーバーが Negotiate と NTLM を勧めると、git の credential helper では PAT が NTLM で送られて通らない。
+# そこで、PAT を Basic の Authorization ヘッダーにして、環境変数の GIT_CONFIG_* でこの1回の git にだけ渡す。
+# ホスト名（AZDO_HOST）と PAT（AZDO_PAT）は ~/.config/zsh/secrets.zsh から読み、設定ファイルにもコマンドの引数にも書かない。
+set -euo pipefail
+host="${AZDO_HOST:-}"
+pat="${AZDO_PAT:-}"
+if { [ -z "$host" ] || [ -z "$pat" ]; } && [ -r "$HOME/.config/zsh/secrets.zsh" ]; then
+  vals="$(zsh -c 'source "$HOME/.config/zsh/secrets.zsh" >/dev/null 2>&1; print -r -- "${AZDO_HOST:-}"; print -r -- "${AZDO_PAT:-}"')"
+  host="${host:-$(sed -n 1p <<<"$vals")}"
+  pat="${pat:-$(sed -n 2p <<<"$vals")}"
+  unset vals
+fi
+if [ -z "$host" ] || [ -z "$pat" ]; then
+  echo "git-azdo: AZDO_HOST と AZDO_PAT を ~/.config/zsh/secrets.zsh に書く" >&2
+  exit 1
+fi
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0="http.https://${host}/.extraHeader"
+export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'pat:%s' "$pat" | base64 -w0)"
+unset host pat
+exec git "$@"

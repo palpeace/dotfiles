@@ -38,3 +38,4 @@ glow = "latest"       # Markdown の端末描画
 # AI の道具
 "npm:browse" = "latest"  # ブラウザ操作（Stagehand の CLI）。Claude Code の browse プラグインが使う
 "pypi:azure-cli" = "latest"  # az。Azure のログを AI が読む（読むだけに使う）
+"github:microsoft/go-sqlcmd" = "latest"  # sqlcmd。Azure SQL を Entra ID で読む（SELECT だけに使う）

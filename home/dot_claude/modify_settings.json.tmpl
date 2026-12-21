@@ -30,6 +30,8 @@ fi
 # inputNeededNotifEnabled:    権限確認や質問で止まったらモバイルへ通知する
 # disableAgentView:           常駐の agent view を止める（WSL2 で重いため）
 # statusLine:                 ~/.local/bin/claude-statusline（dotfiles 管理）で状態を1行に出す
+# modelSettings:              claude-opus-5-5 の考える深さ（effort）の基本を high にする。/effort で上げても、
+#                             次の apply で high に戻る。ほかのモデルの設定には触れない
 # permissions.deny:           claude.ai の Artifact と Claude Docs を読み書きともに使わない（Codex など
 #                             ほかのエージェントから読めないため）。ほかの deny の行には触れない
 # skillOverrides:             その道具にしか使わないスキル（朝のまとめを含む）を一覧から外し、文脈を使わせない
@@ -53,7 +55,8 @@ if merged=$(printf '%s' "$input" | jq --argjson block "$block_claude_ai_publish"
   preferredNotifChannel: "terminal_bell",
   inputNeededNotifEnabled: true,
   disableAgentView: true,
-  statusLine: { type: "command", command: "$HOME/.local/bin/claude-statusline" }
+  statusLine: { type: "command", command: "$HOME/.local/bin/claude-statusline" },
+  modelSettings: { "claude-opus-5-5": { effortLevel: "high" } }
 }) | .permissions.deny = ((.permissions.deny // []) | map(select((startswith("Artifact") or startswith("mcp__claude_ai_Claude_Docs")) | not)) + (if $block then $publish else [] end) | unique)
   | if .permissions.deny == [] then del(.permissions.deny) else . end
   | if .permissions == {} then del(.permissions) else . end

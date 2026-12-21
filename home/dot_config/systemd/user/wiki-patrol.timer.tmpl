@@ -1,0 +1,12 @@
+{{- if hasKey . "wikiPatrol" -}}
+# wiki の見回りを、毎日 4:30 に起こす。止まっていた時刻の分は、後から流さない（朝の手順が受け持つ）。
+[Unit]
+Description=Run wiki patrol every night
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+{{ end -}}

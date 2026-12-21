@@ -1,0 +1,14 @@
+{{- if hasKey . "wikiPatrol" -}}
+# wiki の見回りのスクリプトを1回流す。wiki-patrol.timer が夜に起こす。
+# 置き場とスクリプトは、公開しない手元の chezmoi の設定（~/.config/chezmoi/chezmoi.toml の [data.wikiPatrol]）から読む。
+# その日の分が済んでいれば何もしない（--if-due）。PC が夜に止まっていた日は、朝の手順が同じものを流す。
+[Unit]
+Description=wiki patrol (nightly, skipped when already done today)
+ConditionPathExists=%h/{{ .wikiPatrol.dir }}/{{ .wikiPatrol.script }}
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/{{ .wikiPatrol.dir }}
+Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/share/mise/shims/uv run --locked {{ .wikiPatrol.script }} run --if-due
+{{ end -}}

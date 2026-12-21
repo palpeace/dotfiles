@@ -1,0 +1,4 @@
+#!/bin/sh
+# コミットのメッセージに、公開しない語が無いかを見る
+set -eu
+"$(git rev-parse --show-toplevel)/.githooks/check-private" "$1"

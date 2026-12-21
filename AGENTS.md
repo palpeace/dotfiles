@@ -6,6 +6,7 @@
 
 - **Public に置くのは「組み方」だけ。** 認証情報、実行時の状態、ログ、固有名詞（社名・顧客名・社内ホスト名など）は置かない。
   - 秘密や固有の値はリポジトリ外のファイルに置き、ここからは読み込むだけにする（例: `~/.gitconfig.work`、`~/.config/zsh/secrets.zsh`）。
+  - 置かない語（社名・社内の IP の範囲・自分用の道具の名前など）は、リポジトリ外の `~/.config/dotfiles-guard/deny` に1行1つの正規表現で書く。コミットと push のたびに `.githooks/check-private` が、足す行・ファイルの名前・メッセージと照らして止める。
 - **ユーザースコープ（`~/.claude`、`~/.codex`、`~/.gemini`）に入るものは、すべてこのリポジトリで宣言する。**
   - 既存キーを残したい JSON などは `modify_` スクリプトで必要なキーだけを書き換える。
 - **ブートストラップが終わったら、手で何もインストールしない。** 必要なものはここに書いてから `chezmoi apply` する。
@@ -13,14 +14,14 @@
   - sudo が要るそれ以外のもの（WSL の設定、Docker、SSH サーバ、Chrome）は `home/dot_local/bin/setup-*` に書き、`run_onchange_after_30-system-services` から呼ぶ。
   - ユーザーのツール（chezmoi、gh、gitleaks など）は mise で入れ、`home/dot_config/mise/config.toml` に書く。
   - ログインシェルは mise で入れない（バージョン更新でパスが変わるとログインできなくなるため）。
-- **GitHub Actions は利用しない。** 検査はローカルの pre-push フック（gitleaks）で行う。
+- **GitHub Actions は利用しない。** 検査はローカルのフック（pre-commit・commit-msg・pre-push の、公開しない語の検査と gitleaks）で行う。
 
 ## 変更の手順
 
 1. `home/` 以下を編集する
 2. `chezmoi diff` で差分を確認する
 3. `chezmoi apply` する
-4. コミットする（push 時に gitleaks が自動で走る）
+4. コミットする（コミット時に公開しない語の検査、push 時にそれと gitleaks が自動で走る）
 
 ## 構成の要点
 

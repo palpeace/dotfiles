@@ -1,6 +1,7 @@
 #!/bin/sh
 # push される範囲のコミットを gitleaks で検査し、検出したら push を止める
 # 検査できなかった場合も push を止める（素通りさせない）
+# あわせて、メッセージ・足す行・ファイルの名前に、公開しない語（check-private）が無いかを見る
 set -eu
 
 mise="$HOME/.local/bin/mise"
@@ -18,6 +19,14 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
     echo "gitleaks: invalid range $range, push aborted" >&2
     exit 1
   }
+  words="$(mktemp)"
+  { git log --format=%B "$range"; git log --format= --name-only "$range"; git log -p --format= "$range" | grep '^+' | grep -v '^+++' || true; } >"$words"
+  if ! "$(git rev-parse --show-toplevel)/.githooks/check-private" "$words"; then
+    rm -f "$words"
+    echo "check-private: push aborted" >&2
+    exit 1
+  fi
+  rm -f "$words"
   echo "gitleaks: scanning $local_ref ($range)" >&2
   report="$(mktemp)"
   if ! "$mise" exec -- gitleaks git --no-banner --redact --log-opts="$range" . 2>"$report"; then

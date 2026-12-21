@@ -1,0 +1,20 @@
+#!/bin/sh
+# 公開のリポジトリに、手元の一覧（リポジトリの外の ~/.config/dotfiles-guard/deny）に書いた語が入らないかを見る。
+# 一覧そのものは公開しない。一覧が無い端末では、知らせるだけで止めない。
+# 使い方: check-private <検査する文のファイル>
+set -eu
+deny="${DOTFILES_DENY_FILE:-$HOME/.config/dotfiles-guard/deny}"
+target="$1"
+if [ ! -r "$deny" ]; then
+  echo "check-private: $deny が無いので、公開しない語の検査をしていない" >&2
+  exit 0
+fi
+pat="$(mktemp)"
+trap 'rm -f "$pat"' EXIT
+grep -v -e '^[[:space:]]*$' -e '^#' "$deny" >"$pat" || true
+[ -s "$pat" ] || exit 0
+if hits="$(grep -n -i -E -f "$pat" "$target")"; then
+  echo "check-private: 公開のリポジトリに入れない語が在る（一覧は $deny）:" >&2
+  printf '%s\n' "$hits" | sed 's/^/  /' >&2
+  exit 1
+fi

@@ -1,0 +1,7 @@
+#!/bin/sh
+# 足す行と、足すファイルの名前に、公開しない語が無いかを見る
+set -eu
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+{ git diff --cached --name-only; git diff --cached -U0 | grep '^+' | grep -v '^+++' || true; } >"$tmp"
+"$(git rev-parse --show-toplevel)/.githooks/check-private" "$tmp"

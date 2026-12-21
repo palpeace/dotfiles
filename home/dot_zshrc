@@ -83,6 +83,14 @@ opus() { _cc_model opus high "$@"; }
 fable() { _cc_model fable xhigh "$@"; }
 haiku() { claude --model haiku "$@"; } # haiku は effort 非対応
 
+# 手元の LAN の Ollama のモデルで Claude Code を起動する。トークン切れの控えに使う。
+# 先の URL は secrets.zsh の LOCAL_LLM_BASE_URL から読む（公開のリポジトリに LAN の IP を書かない）。
+# モデルは num_ctx を 131072 にした派生で、Claude Code にも同じ窓の大きさを伝える。claude.ai のコネクタは使えない。
+cc-local() {
+  ANTHROPIC_BASE_URL="${LOCAL_LLM_BASE_URL:?secrets.zsh に LOCAL_LLM_BASE_URL を書く}" ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY= \
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072 claude --model muse-glimmer-1.5-128k "$@"
+}
+
 # agy の残りの枠を、群と枠（週・5時間）ごとに表で出す。戻る時刻は手元の時刻。
 # /usage はエージェントを起動せず、枠も使わない。
 # 週の枠を使い切ると 5時間の枠は disabled になり reset_time が無いので「適用外」と出す。
